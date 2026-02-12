@@ -152,12 +152,15 @@ class PageInfoType(Protocol):
     def startCursor(self) -> Optional[ConnectionCursor]:
         ...
 
+    @property
     def endCursor(self) -> Optional[ConnectionCursor]:
         ...
 
+    @property
     def hasPreviousPage(self) -> bool:
         ...
 
+    @property
     def hasNextPage(self) -> bool:
         ...
 

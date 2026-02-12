@@ -17,6 +17,7 @@ from graphql_relay import (
     connection_definitions,
     connection_from_array,
     forward_connection_args,
+    PageInfoType,
 )
 
 from ..utils import dedent
@@ -96,6 +97,17 @@ query_type = GraphQLObjectType(
 )
 
 schema = GraphQLSchema(query=query_type)
+
+
+def describe_page_info_type():
+    def defines_all_members_as_properties():
+        for member_name in (
+            "startCursor",
+            "endCursor",
+            "hasPreviousPage",
+            "hasNextPage",
+        ):
+            assert type(getattr(PageInfoType, member_name)) is property
 
 
 def describe_connection_definition():
