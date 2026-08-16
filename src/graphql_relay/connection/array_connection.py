@@ -149,8 +149,12 @@ def connection_from_array_slice(
         pageInfo=page_info_type(
             startCursor=first_edge_cursor,
             endCursor=last_edge_cursor,
-            hasPreviousPage=isinstance(last, int) and start_offset > lower_bound,
-            hasNextPage=isinstance(first, int) and end_offset < upper_bound,
+            hasPreviousPage=start_offset > lower_bound
+            if isinstance(last, int)
+            else (0 <= after_offset < array_length if after is not None else False),
+            hasNextPage=end_offset < upper_bound
+            if isinstance(first, int)
+            else (0 <= before_offset < array_length if before is not None else False),
         ),
     )
 
