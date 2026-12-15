@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from inspect import iscoroutinefunction
+from inspect import isawaitable, iscoroutinefunction
 from typing import Any, Callable, Dict, Optional
 
 from graphql import (
@@ -37,6 +37,20 @@ MutationFn = Callable[..., AwaitableOrValue[Any]]
 class NullResult:
     def __init__(self, clientMutationId: Optional[str] = None) -> None:
         self.clientMutationId = clientMutationId
+
+
+def _add_client_mutation_id(payload: Any, client_mutation_id: Optional[str]) -> Any:
+    if payload is None:
+        return NullResult(client_mutation_id)
+    if isinstance(payload, Mapping):
+        payload["clientMutationId"] = client_mutation_id  # type: ignore
+    else:
+        payload.clientMutationId = client_mutation_id
+    return payload
+
+
+async def _await_payload(payload: Any, client_mutation_id: Optional[str]) -> Any:
+    return _add_client_mutation_id(await payload, client_mutation_id)
 
 
 def mutation_with_client_mutation_id(
@@ -83,15 +97,10 @@ def mutation_with_client_mutation_id(
 
         # noinspection PyShadowingBuiltins
         async def resolve(_root: Any, info: GraphQLResolveInfo, input: Dict) -> Any:
-            payload = await mutate_and_get_payload(info, **input)
-            clientMutationId = input.get("clientMutationId")
-            if payload is None:
-                return NullResult(clientMutationId)
-            if isinstance(payload, Mapping):
-                payload["clientMutationId"] = clientMutationId  # type: ignore
-            else:
-                payload.clientMutationId = clientMutationId
-            return payload
+            return _add_client_mutation_id(
+                await mutate_and_get_payload(info, **input),
+                input.get("clientMutationId"),
+            )
 
     else:
 
@@ -100,14 +109,10 @@ def mutation_with_client_mutation_id(
             _root: Any, info: GraphQLResolveInfo, input: Dict
         ) -> Any:
             payload = mutate_and_get_payload(info, **input)
-            clientMutationId = input.get("clientMutationId")
-            if payload is None:
-                return NullResult(clientMutationId)
-            if isinstance(payload, Mapping):
-                payload["clientMutationId"] = clientMutationId  # type: ignore
-            else:
-                payload.clientMutationId = clientMutationId  # type: ignore
-            return payload
+            client_mutation_id = input.get("clientMutationId")
+            if isawaitable(payload):
+                return _await_payload(payload, client_mutation_id)
+            return _add_client_mutation_id(payload, client_mutation_id)
 
     return GraphQLField(
         output_type,
