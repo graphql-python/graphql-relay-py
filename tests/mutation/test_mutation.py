@@ -131,6 +131,31 @@ def describe_mutation_with_client_mutation_id():
             None,
         )
 
+    @mark.asyncio
+    async def supports_awaitables_returned_by_sync_callables():
+        def sync_callable(_info, **_input):
+            return dummy_resolve_async(_info, **_input)
+
+        some_mutation = mutation_with_client_mutation_id(
+            "SomeMutation",
+            {},
+            {"result": GraphQLField(GraphQLInt)},
+            sync_callable,
+        )
+        schema = wrap_in_schema({"someMutation": some_mutation})
+        source = """
+            mutation {
+              someMutation(input: {clientMutationId: "abc"}) {
+                result
+                clientMutationId
+              }
+            }
+            """
+        assert await graphql(schema, source) == (
+            {"someMutation": {"result": 1, "clientMutationId": "abc"}},
+            None,
+        )
+
     def can_access_root_value():
         some_mutation = mutation_with_client_mutation_id(  # pragma: no cover
             "SomeMutation",
